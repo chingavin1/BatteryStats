@@ -1,0 +1,56 @@
+name: Scrub release assets
+
+on:
+  workflow_dispatch:
+    inputs:
+      tags:
+        description: "Comma-separated release tags to scrub (e.g. v1.0.0,v1.0.1)"
+        required: true
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  scrub:
+    runs-on: macos-latest
+    steps:
+      - name: Patch, re-sign and re-upload each release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAGS: ${{ github.event.inputs.tags }}
+        run: |
+          set -euo pipefail
+          IFS=',' read -ra TAG_LIST <<< "$TAGS"
+          for RAW in "${TAG_LIST[@]}"; do
+            TAG="$(printf '%s' "$RAW" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+            [ -z "$TAG" ] && continue
+            echo "==== Scrubbing ${TAG} ===="
+            WORK="$(mktemp -d)"
+            cd "$WORK"
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern BatteryStats.zip
+            ditto -x -k BatteryStats.zip .
+            APP="BatteryStats.app"
+            if [ ! -d "$APP" ]; then echo "error: $APP not found in zip" >&2; exit 1; fi
+            /usr/libexec/PlistBuddy -c "Set :NSHumanReadableCopyright 'MIT License.'" "$APP/Contents/Info.plist"
+            echo "copyright now: $(/usr/libexec/PlistBuddy -c 'Print :NSHumanReadableCopyright' "$APP/Contents/Info.plist")"
+            if grep -rni "coconut" "$APP" >/dev/null 2>&1; then
+              echo "ERROR: 'coconut' still present in bundle:" >&2
+              grep -rni "coconut" "$APP" >&2
+              exit 1
+            fi
+            codesign --force --sign - "$APP"
+            codesign --verify --verbose=2 "$APP"
+            rm -f BatteryStats.zip
+            ditto -c -k --keepParent "$APP" BatteryStats.zip
+            shasum -a 256 BatteryStats.zip | tee BatteryStats.zip.sha256
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" BatteryStats.zip --clobber
+            NEWSUM="$(cut -d' ' -f1 BatteryStats.zip.sha256)"
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body -q .body > notes.md
+            sed -E "s/\`[0-9a-f]{64}\`/\`${NEWSUM}\`/" notes.md > notes_new.md
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes_new.md
+            echo "==== Done ${TAG} ===="
+          done
