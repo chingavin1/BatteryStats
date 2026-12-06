@@ -1,4 +1,5 @@
 import Combine
+import CoreGraphics
 import Foundation
 
 /// Owns the merged battery state, merges the three data sources, and keeps a
@@ -10,6 +11,19 @@ final class BatteryViewModel: ObservableObject {
 
     /// Called after every state change so the menu bar icon can update.
     var onUpdate: (() -> Void)?
+
+    /// Latest laid-out height of the detail view content, reported by
+    /// DetailView so the hosting panel can size itself without guessing.
+    private(set) var contentHeight: CGFloat = 0
+
+    /// Called when the content height changes (e.g. the chart section appears).
+    var onContentHeightChange: ((CGFloat) -> Void)?
+
+    func reportContentHeight(_ height: CGFloat) {
+        guard height > 0, abs(height - contentHeight) > 0.5 else { return }
+        contentHeight = height
+        onContentHeightChange?(height)
+    }
 
     private let historyLimit = 240
 

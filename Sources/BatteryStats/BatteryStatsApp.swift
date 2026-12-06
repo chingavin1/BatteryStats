@@ -15,7 +15,8 @@ struct BatteryStatsApp {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
-    private var popover: NSPopover?
+    private var panel: NSPanel?
+    private var hostingController: NSHostingController<DetailView>?
     private let viewModel = BatteryViewModel()
     private var pollTimer: Timer?
     private var identityTimer: Timer?
@@ -23,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private let pollInterval: TimeInterval = 5.0
     private let identityInterval: TimeInterval = 900.0
+    private let panelWidth: CGFloat = 340
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -33,7 +35,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         viewModel.onUpdate = { [weak self] in
-            self?.updateStatusItem()
+            guard let self = self else { return }
+            self.updateStatusItem()
+            self.resizePanelToFitContent()
+        }
+        viewModel.onContentHeightChange = { [weak self] _ in
+            self?.resizePanelToFitContent()
         }
 
         // First readings immediately, then on timers.
@@ -47,11 +54,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.viewModel.refreshIdentity()
         }
 
-        // Close the popover when the user clicks anywhere outside of it.
+        // Close the panel when the user clicks anywhere outside of it.
         globalClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             guard let self = self else { return }
-            if self.popover?.isShown == true {
-                self.popover?.performClose(nil)
+            if let panel = self.panel, panel.isVisible {
+                panel.orderOut(nil)
             }
         }
 
@@ -67,37 +74,117 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         identityTimer?.invalidate()
     }
 
-    // MARK: - Popover
+    // MARK: - Detail panel
 
     @objc private func statusItemClicked(_ sender: Any?) {
         guard let button = statusItem?.button else { return }
-        if let popover = popover, popover.isShown {
-            popover.performClose(sender)
+        if let panel = panel, panel.isVisible {
+            panel.orderOut(nil)
             return
         }
-        let popover = popoverToShow()
         viewModel.refresh()
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        let panel = panelToShow()
+        sizePanel(panel)
+        positionPanel(panel, below: button)
+        panel.orderFrontRegardless()
     }
 
-    private func popoverToShow() -> NSPopover {
-        if let existing = popover {
+    /// Builds the floating panel once: a borderless, non-activating window
+    /// with the system popover material, so it looks native but — unlike
+    /// NSPopover — is positioned explicitly by this app.
+    private func panelToShow() -> NSPanel {
+        if let existing = panel {
             return existing
         }
-        let newPopover = NSPopover()
-        newPopover.behavior = .transient
-        let hostingController = NSHostingController(rootView: DetailView(viewModel: viewModel))
-        newPopover.contentViewController = hostingController
 
-        // Size the popover to the SwiftUI content, with a sane fallback.
-        hostingController.view.layoutSubtreeIfNeeded()
-        let fitting = hostingController.view.fittingSize
-        let width = fitting.width > 0 ? fitting.width : 340
-        let height = fitting.height > 0 ? fitting.height : 520
-        newPopover.contentSize = NSSize(width: width, height: height)
+        let hosting = NSHostingController(rootView: DetailView(viewModel: viewModel))
+        hostingController = hosting
+        hosting.view.wantsLayer = true
 
-        popover = newPopover
-        return newPopover
+        let panel = NSPanel(
+            contentRect: NSRect(x: 0, y: 0, width: panelWidth, height: 520),
+            styleMask: [.nonactivatingPanel, .borderless],
+            backing: .buffered,
+            defer: false
+        )
+        panel.isFloatingPanel = true
+        panel.level = .popUpMenu
+        panel.becomesKeyOnlyIfNeeded = true
+        panel.hidesOnDeactivate = false
+        panel.hasShadow = true
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.isReleasedWhenClosed = false
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+
+        let container = NSView()
+        container.wantsLayer = true
+
+        let visual = NSVisualEffectView(frame: container.bounds)
+        visual.material = .popover
+        visual.blendingMode = .behindWindow
+        visual.state = .active
+        visual.wantsLayer = true
+        visual.layer?.cornerRadius = 10
+        visual.layer?.masksToBounds = true
+        visual.autoresizingMask = [.width, .height]
+        container.addSubview(visual)
+
+        hosting.view.frame = container.bounds
+        hosting.view.autoresizingMask = [.width, .height]
+        container.addSubview(hosting.view)
+
+        panel.contentView = container
+        self.panel = panel
+        return panel
+    }
+
+    /// Places the panel just below the menu bar, horizontally centered under
+    /// the status item. The vertical anchor comes from `visibleFrame` (the
+    /// screen area below the menu bar) rather than the button's window, so
+    /// the position stays correct even while the menu bar auto-hides or is
+    /// mid-animation — NSPopover anchoring could otherwise land above the
+    /// top of the screen and clip the header.
+    private func positionPanel(_ panel: NSPanel, below button: NSStatusBarButton) {
+        let screen = button.window?.screen ?? NSScreen.main ?? NSScreen.screens.first
+        guard let screen = screen else { return }
+        let screenFrame = screen.frame
+
+        var originX = screenFrame.midX - panel.frame.width / 2
+        if let buttonWindow = button.window {
+            let buttonRect = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
+            originX = buttonRect.midX - panel.frame.width / 2
+        }
+        originX = min(max(originX, screenFrame.minX + 8), screenFrame.maxX - panel.frame.width - 8)
+
+        let originY = screen.visibleFrame.maxY - 6 - panel.frame.height
+        panel.setFrameOrigin(NSPoint(x: originX, y: max(originY, screenFrame.minY + 8)))
+    }
+
+    /// Sizes the panel to the SwiftUI content, clamped to the visible screen
+    /// area. The top edge stays anchored, so growth extends downward.
+    private func sizePanel(_ panel: NSPanel) {
+        let contentHeight = viewModel.contentHeight > 0 ? viewModel.contentHeight : fallbackFittingHeight()
+        let screen = panel.screen ?? NSScreen.main ?? NSScreen.screens.first
+        let maxHeight = screen.map { max($0.visibleFrame.height - 12, 200) } ?? 700
+        let height = min(contentHeight, maxHeight)
+        guard abs(panel.frame.height - height) > 0.5 else { return }
+        var frame = panel.frame
+        frame.size.height = height
+        frame.origin.y = frame.maxY - height
+        panel.setFrame(frame, display: panel.isVisible)
+    }
+
+    private func resizePanelToFitContent() {
+        guard let panel = panel, panel.isVisible else { return }
+        sizePanel(panel)
+    }
+
+    private func fallbackFittingHeight() -> CGFloat {
+        guard let hosting = hostingController else { return 520 }
+        hosting.view.layoutSubtreeIfNeeded()
+        let height = hosting.view.fittingSize.height
+        return height > 0 ? height : 520
     }
 
     // MARK: - Status item

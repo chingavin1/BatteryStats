@@ -22,6 +22,14 @@ struct DetailView: View {
         }
         .frame(width: 340)
         .padding(16)
+        .background(
+            GeometryReader { proxy in
+                Color.clear.preference(key: ContentHeightKey.self, value: proxy.size.height)
+            }
+        )
+        .onPreferenceChange(ContentHeightKey.self) { height in
+            viewModel.reportContentHeight(height)
+        }
     }
 
     // MARK: - Empty state
@@ -198,6 +206,15 @@ struct DetailView: View {
             base = "battery.100"
         }
         return info.isCharging ? base + ".bolt" : base
+    }
+}
+
+/// Reports the laid-out height of the detail content so the hosting panel
+/// can size itself to fit — and re-fit when sections appear or disappear.
+private struct ContentHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
     }
 }
 
