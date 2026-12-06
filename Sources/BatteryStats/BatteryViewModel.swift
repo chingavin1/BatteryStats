@@ -12,17 +12,18 @@ final class BatteryViewModel: ObservableObject {
     /// Called after every state change so the menu bar icon can update.
     var onUpdate: (() -> Void)?
 
-    /// Latest laid-out height of the detail view content, reported by
+    /// Latest laid-out size of the detail view content, reported by
     /// DetailView so the hosting panel can size itself without guessing.
-    private(set) var contentHeight: CGFloat = 0
+    private(set) var contentSize: CGSize = .zero
 
-    /// Called when the content height changes (e.g. the chart section appears).
-    var onContentHeightChange: ((CGFloat) -> Void)?
+    /// Called when the content size changes (e.g. the chart section appears).
+    var onContentSizeChange: ((CGSize) -> Void)?
 
-    func reportContentHeight(_ height: CGFloat) {
-        guard height > 0, abs(height - contentHeight) > 0.5 else { return }
-        contentHeight = height
-        onContentHeightChange?(height)
+    func reportContentSize(_ size: CGSize) {
+        guard size.width > 0, size.height > 0 else { return }
+        guard abs(size.width - contentSize.width) > 0.5 || abs(size.height - contentSize.height) > 0.5 else { return }
+        contentSize = size
+        onContentSizeChange?(size)
     }
 
     private let historyLimit = 240

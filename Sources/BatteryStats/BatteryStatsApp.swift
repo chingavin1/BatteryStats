@@ -24,7 +24,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private let pollInterval: TimeInterval = 5.0
     private let identityInterval: TimeInterval = 900.0
-    private let panelWidth: CGFloat = 340
+    /// Fallback panel width before the content's measured size arrives:
+    /// 340 pt content + 2 x 18 pt padding.
+    private let defaultPanelWidth: CGFloat = 376
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -39,7 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.updateStatusItem()
             self.resizePanelToFitContent()
         }
-        viewModel.onContentHeightChange = { [weak self] _ in
+        viewModel.onContentSizeChange = { [weak self] _ in
             self?.resizePanelToFitContent()
         }
 
@@ -102,7 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hosting.view.wantsLayer = true
 
         let panel = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: panelWidth, height: 520),
+            contentRect: NSRect(x: 0, y: 0, width: defaultPanelWidth, height: 520),
             styleMask: [.nonactivatingPanel, .borderless],
             backing: .buffered,
             defer: false
@@ -164,14 +166,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Sizes the panel to the SwiftUI content, clamped to the visible screen
     /// area. The top edge stays anchored, so growth extends downward.
     private func sizePanel(_ panel: NSPanel) {
-        let contentHeight = viewModel.contentHeight > 0 ? viewModel.contentHeight : fallbackFittingHeight()
+        let content = viewModel.contentSize
+        let width = content.width > 0 ? content.width : defaultPanelWidth
+        let height = content.height > 0 ? content.height : fallbackFittingHeight()
         let screen = panel.screen ?? NSScreen.main ?? NSScreen.screens.first
         let maxHeight = screen.map { max($0.visibleFrame.height - 12, 200) } ?? 700
-        let height = min(contentHeight, maxHeight)
-        guard abs(panel.frame.height - height) > 0.5 else { return }
+        let clampedHeight = min(height, maxHeight)
+        guard abs(panel.frame.width - width) > 0.5 || abs(panel.frame.height - clampedHeight) > 0.5 else { return }
         var frame = panel.frame
-        frame.size.height = height
-        frame.origin.y = frame.maxY - height
+        frame.size = NSSize(width: width, height: clampedHeight)
+        frame.origin.y = frame.maxY - clampedHeight
         panel.setFrame(frame, display: panel.isVisible)
     }
 

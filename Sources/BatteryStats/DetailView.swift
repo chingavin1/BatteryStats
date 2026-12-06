@@ -21,14 +21,14 @@ struct DetailView: View {
             }
         }
         .frame(width: 340)
-        .padding(16)
+        .padding(18)
         .background(
             GeometryReader { proxy in
-                Color.clear.preference(key: ContentHeightKey.self, value: proxy.size.height)
+                Color.clear.preference(key: ContentSizeKey.self, value: proxy.size)
             }
         )
-        .onPreferenceChange(ContentHeightKey.self) { height in
-            viewModel.reportContentHeight(height)
+        .onPreferenceChange(ContentSizeKey.self) { size in
+            viewModel.reportContentSize(size)
         }
     }
 
@@ -54,7 +54,7 @@ struct DetailView: View {
 
     @ViewBuilder
     private func content(for info: BatteryInfo) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 14) {
             header(for: info)
             Divider()
             if viewModel.history.count > 1 {
@@ -133,7 +133,7 @@ struct DetailView: View {
     }
 
     private func liveSection(for info: BatteryInfo) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             sectionHeader("Live")
             StatRow(label: "Power draw", value: BatteryFormat.watts(info.powerWatts))
             StatRow(label: "Current", value: BatteryFormat.milliAmps(info.amperageMilliAmps))
@@ -149,7 +149,7 @@ struct DetailView: View {
     }
 
     private func healthSection(for info: BatteryInfo) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             sectionHeader("Battery health")
             StatRow(label: "Health", value: BatteryFormat.percent(info.healthPercent))
             StatRow(label: "Cycle count", value: BatteryFormat.integer(info.cycles))
@@ -209,11 +209,11 @@ struct DetailView: View {
     }
 }
 
-/// Reports the laid-out height of the detail content so the hosting panel
+/// Reports the laid-out size of the detail content so the hosting panel
 /// can size itself to fit — and re-fit when sections appear or disappear.
-private struct ContentHeightKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+private struct ContentSizeKey: PreferenceKey {
+    static var defaultValue: CGSize = .zero
+    static func reduce(value: inout CGSize, nextValue: () -> CGSize) {
         value = nextValue()
     }
 }
