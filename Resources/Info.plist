@@ -25,6 +25,6 @@
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSHumanReadableCopyright</key>
-    <string>MIT License. Unofficial; inspired by CoconutBattery.</string>
+    <string>MIT License.</string>
 </dict>
 </plist>
