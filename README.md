@@ -2,8 +2,7 @@
 
 # 🔋 BatteryStats
 
-**A tiny, open-source macOS menu bar app for battery &amp; charging stats — the
-CoconutBattery data, without the weight.**
+**A tiny, open-source macOS menu bar app for battery &amp; charging stats.**
 
 Live charge state, power draw, voltage, current, temperature, cycle count and
 battery health, in a lightweight native app. 100% local — no network, no
@@ -117,8 +116,7 @@ make_app.sh                       build + .app assembly + ad-hoc sign
 ## Troubleshooting
 
 - **A field shows "—"** — that Mac / macOS version doesn't expose the
-  underlying key. This is normal; CoconutBattery has the same gaps on some
-  models.
+  underlying key. This is normal; not every Mac exposes every gauge figure.
 - **Gatekeeper blocks the download** — see the note under
   [Download](#download); the app is not notarized.
 - **Build error mentioning IOPS constants** — the SDK moved something; open
@@ -141,6 +139,4 @@ make_app.sh                       build + .app assembly + ad-hoc sign
 
 MIT — see [LICENSE](LICENSE).
 
-This is an unofficial project inspired by CoconutBattery; it is not
-affiliated with or endorsed by the CoconutBattery authors. All data comes
-from public macOS APIs on your own machine.
+All data comes from public macOS APIs on your own machine.
