@@ -213,7 +213,7 @@ struct DetailView: View {
 /// can size itself to fit — and re-fit when sections appear or disappear.
 private struct ContentHeightKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
-    static func reduce(value: CGFloat, nextValue: () -> CGFloat) {
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
         value = nextValue()
     }
 }
