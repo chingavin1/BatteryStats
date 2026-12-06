@@ -5,34 +5,7 @@ data CoconutBattery is known for — live charge state, power draw, voltage,
 current, temperature, cycle count and battery health — in a lightweight
 native app.
 
-```
- 🔋 84%  ▾
-┌──────────────────────────────┐
-│  🔋  84%   Charging          │
-│       MacBook Pro · 96W adj… │
-│──────────────────────────────│
-│  CHARGE HISTORY      72% – 84%│
-│       ╱═══════════╲          │
-│──────────────────────────────│
-│  Live                        │
-│  Power draw        +12.4 W   │
-│  Current           +1450 mA  │
-│  Voltage           12.85 V   │
-│  Temperature       31.2 °C   │
-│  Time to full      1 h 12 min│
-│──────────────────────────────│
-│  Battery health              │
-│  Health            89.3%     │
-│  Cycle count       312       │
-│  Max capacity      4,650 mAh │
-│  Design capacity   5,226 mAh │
-│  Condition         Normal    │
-│  Serial            G8XK…     │
-│──────────────────────────────│
-│  Updated 12:03:45  Refresh   │
-│                    Quit      │
-└──────────────────────────────┘
-```
+![BatteryStats detail popover](docs/screenshot.png)
 
 ## Features
 
