@@ -9,8 +9,14 @@ final class BatteryViewModel: ObservableObject {
     @Published var history: [Double] = []
     @Published var noBatteryMessage: String?
 
+    /// Selected visual theme, persisted across launches.
+    @Published var theme: AppTheme = AppTheme(rawValue: UserDefaults.standard.string(forKey: "appTheme") ?? "") ?? .classic
+
     /// Called after every state change so the menu bar icon can update.
     var onUpdate: (() -> Void)?
+
+    /// Called when the theme changes so the panel can update its vibrancy layer.
+    var onThemeChange: ((AppTheme) -> Void)?
 
     /// Latest laid-out size of the detail view content, reported by
     /// DetailView so the hosting panel can size itself without guessing.
@@ -121,6 +127,18 @@ final class BatteryViewModel: ObservableObject {
     func refreshAll() {
         refresh()
         refreshIdentity()
+    }
+
+    /// Switches the visual theme and persists the choice.
+    func setTheme(_ newTheme: AppTheme) {
+        guard newTheme != theme else { return }
+        theme = newTheme
+        UserDefaults.standard.set(newTheme.rawValue, forKey: "appTheme")
+        onThemeChange?(newTheme)
+    }
+
+    func toggleTheme() {
+        setTheme(theme == .classic ? .liquidGlass : .classic)
     }
 
     /// Appends a sample when the percentage changes; the chart shows recent

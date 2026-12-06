@@ -22,6 +22,7 @@ struct DetailView: View {
         }
         .frame(width: 340)
         .padding(18)
+        .background(glassBackground)
         .background(
             GeometryReader { proxy in
                 Color.clear.preference(key: ContentSizeKey.self, value: proxy.size)
@@ -29,6 +30,39 @@ struct DetailView: View {
         )
         .onPreferenceChange(ContentSizeKey.self) { size in
             viewModel.reportContentSize(size)
+        }
+    }
+
+    // MARK: - Theme
+
+    /// Theme-aware backdrop drawn behind the content, spanning the full panel.
+    /// For Liquid Glass this layers a subtle body tint, a top-down sheen and a
+    /// specular rim so the panel reads as frosted glass; Classic draws nothing.
+    @ViewBuilder
+    private var glassBackground: some View {
+        if viewModel.theme == .liquidGlass {
+            ZStack {
+                RoundedRectangle(cornerRadius: viewModel.theme.cornerRadius, style: .continuous)
+                    .fill(Color.white.opacity(0.05))
+                RoundedRectangle(cornerRadius: viewModel.theme.cornerRadius, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.16), Color.white.opacity(0.0)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                RoundedRectangle(cornerRadius: viewModel.theme.cornerRadius, style: .continuous)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.55), Color.white.opacity(0.10)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 1
+                    )
+            }
+            .allowsHitTesting(false)
         }
     }
 
@@ -164,13 +198,14 @@ struct DetailView: View {
     }
 
     private var footer: some View {
-        HStack {
+        HStack(spacing: 8) {
             if let updated = viewModel.info?.updatedAt {
                 Text("Updated \(Self.timeFormatter.string(from: updated))")
                     .font(.caption2)
                     .foregroundColor(.secondary)
             }
-            Spacer()
+            Spacer(minLength: 8)
+            themeToggle
             Button("Refresh") {
                 viewModel.refreshAll()
             }
@@ -180,6 +215,22 @@ struct DetailView: View {
             }
             .controlSize(.small)
         }
+    }
+
+    /// Compact theme switcher: the icon reflects the active theme; clicking
+    /// flips between Classic and Liquid Glass.
+    private var themeToggle: some View {
+        Button {
+            viewModel.toggleTheme()
+        } label: {
+            Image(systemName: viewModel.theme.symbolName)
+                .font(.system(size: 12, weight: .medium))
+        }
+        .buttonStyle(.plain)
+        .controlSize(.small)
+        .help(viewModel.theme == .classic
+              ? "Theme: Liquid Glass — click to switch"
+              : "Theme: Classic — click to switch")
     }
 
     private func sectionHeader(_ title: String) -> some View {

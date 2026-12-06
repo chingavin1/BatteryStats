@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
     private var panel: NSPanel?
     private var hostingController: NSHostingController<DetailView>?
+    private var visualEffect: NSVisualEffectView?
     private let viewModel = BatteryViewModel()
     private var pollTimer: Timer?
     private var identityTimer: Timer?
@@ -43,6 +44,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         viewModel.onContentSizeChange = { [weak self] _ in
             self?.resizePanelToFitContent()
+        }
+        viewModel.onThemeChange = { [weak self] theme in
+            self?.applyTheme(theme)
         }
 
         // First readings immediately, then on timers.
@@ -123,14 +127,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         container.wantsLayer = true
 
         let visual = NSVisualEffectView(frame: container.bounds)
-        visual.material = .popover
         visual.blendingMode = .behindWindow
         visual.state = .active
         visual.wantsLayer = true
-        visual.layer?.cornerRadius = 10
-        visual.layer?.masksToBounds = true
         visual.autoresizingMask = [.width, .height]
         container.addSubview(visual)
+        visualEffect = visual
+        applyTheme(viewModel.theme)
 
         hosting.view.frame = container.bounds
         hosting.view.autoresizingMask = [.width, .height]
@@ -182,6 +185,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func resizePanelToFitContent() {
         guard let panel = panel, panel.isVisible else { return }
         sizePanel(panel)
+    }
+
+    /// Applies the visual theme to the panel's vibrancy layer. The heavier
+    /// "liquid glass" character (rim light, sheen, body tint) is drawn by
+    /// SwiftUI on top; here we only adjust the corner rounding.
+    private func applyTheme(_ theme: AppTheme) {
+        guard let visual = visualEffect else { return }
+        visual.material = .popover
+        visual.layer?.cornerRadius = theme.cornerRadius
+        visual.layer?.masksToBounds = true
     }
 
     private func fallbackFittingHeight() -> CGFloat {
